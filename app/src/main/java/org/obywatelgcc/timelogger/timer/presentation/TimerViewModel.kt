@@ -7,7 +7,6 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -41,8 +40,13 @@ class TimerViewModel(
         SettingsStateManager(viewModelScope, savedStateHandle, dataSoreManager, SettingsState())
 
     private val _initialized = MutableStateFlow(false)
+    private var initStarted = false
+
+    init {
+        viewModelScope.launch { initData() }
+    }
+
     val initialized = _initialized
-        .onStart { initData() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
     val timerState = timerStateManager.state.asStateFlow()
@@ -81,6 +85,8 @@ class TimerViewModel(
         }
 
     private suspend fun initData() {
+        if (initStarted) return
+        initStarted = true
         logDebug("initData")
         titleStateManager.init(settingsProvider.calendarSettings.value)
 
@@ -95,8 +101,6 @@ class TimerViewModel(
 
         timerStateManager.init()
         settingsStateManager.init()
-
-        settingsStateManager.updateSavingType(SavingType.SaveAndStartFromLastEvent)
 
         _initialized.update { true }
     }

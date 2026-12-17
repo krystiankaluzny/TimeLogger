@@ -25,6 +25,7 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -462,6 +463,16 @@ private fun TimeLoggerButtonsView(
     ) {
         Text(
             text = settingsState.savingType.description,
+            textAlign = TextAlign.Center,
+            fontSize = TimeLoggerTheme.values.saveButtonFontSize
+        )
+    }
+
+    TextButton(
+        onClick = { onAction(TimerAction.UpdateSavingType(settingsState.savingType.next())) }
+    ) {
+        Text(
+            text = "Change mode",
             textAlign = TextAlign.Center,
             fontSize = TimeLoggerTheme.values.saveButtonFontSize
         )
