@@ -107,41 +107,36 @@ class TimerViewModel(
 
     private fun trySave() {
         val selectedCalendar = settingsProvider.calendarSettings.value.selectedCalendar
-        var validationResult = ValidationResult.OK
-
 
         viewModelScope.launch {
-            if (selectedCalendar == Calendar.Empty) {
-                validationResult = ValidationResult.INVALID_CALENDAR
+            val validationResult = if (selectedCalendar == Calendar.Empty) {
+                ValidationResult.INVALID_CALENDAR
             } else {
+                validateForSave(
+                    titleState.value.eventTitle,
+                    timerState.value.startDateTime,
+                    timerState.value.endDateTime
+                )
+            }
+
+            if (validationResult == ValidationResult.OK) {
                 timerStateManager.stop()
-                validationResult = checkData()
+                val localTitleState = titleState.value
+                val localTimerState = timerState.value
 
-                if (validationResult == ValidationResult.OK) {
-                    val localTitleState = titleState.value
-                    val localTimerState = timerState.value
+                val event = CalendarEvent.of(
+                    localTitleState.eventTitleTrim,
+                    localTimerState.startDateTime,
+                    localTimerState.endDateTime,
+                    localTitleState.selectedColor
+                )
 
-                    val event = CalendarEvent.of(
-                        localTitleState.eventTitleTrim,
-                        localTimerState.startDateTime,
-                        localTimerState.endDateTime,
-                        localTitleState.selectedColor
-                    )
-
-                    val result = calendarRepository.addEventToCalendar(selectedCalendar, event)
-                    handleSaveResult(result)
-                }
+                val result = calendarRepository.addEventToCalendar(selectedCalendar, event)
+                handleSaveResult(result)
             }
 
             handleValidationResult(validationResult)
         }
-    }
-
-    private fun checkData(): ValidationResult {
-        if (titleState.value.eventTitle.isBlank()) {
-            return ValidationResult.EMPTY_TITLE
-        }
-        return ValidationResult.OK
     }
 
     private suspend fun handleSaveResult(result: CalendarRepository.AddEventResult) {
@@ -184,8 +179,4 @@ class TimerViewModel(
             ValidationResult.INVALID_CALENDAR -> _effectsChannel.send(TimerEffect.NoCalendarSelected)
         }
     }
-}
-
-enum class ValidationResult {
-    OK, EMPTY_TITLE, DURATION_TOO_SHORT, END_BEFORE_START, INVALID_CALENDAR
 }
