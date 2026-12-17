@@ -1,6 +1,13 @@
 package org.obywatelgcc.timelogger.timer.presentation
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.AlertDialog
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.Text
@@ -30,6 +37,12 @@ fun TimerScreen(viewModel: TimerViewModel) {
     val settingsState by viewModel.settingsState.collectAsStateWithLifecycle()
 
     var showNoCalendarDialog by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) viewModel.onNotificationPermissionGranted()
+    }
 
     ObserveAsEvents(viewModel.effectsFlow) {
         when (it) {
@@ -42,6 +55,17 @@ fun TimerScreen(viewModel: TimerViewModel) {
             )
 
             TimerEffect.NoCalendarSelected -> showNoCalendarDialog = true
+
+            TimerEffect.RequestNotificationPermission -> {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                    ContextCompat.checkSelfPermission(
+                        context,
+                        Manifest.permission.POST_NOTIFICATIONS
+                    ) != PackageManager.PERMISSION_GRANTED
+                ) {
+                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+            }
         }
     }
 

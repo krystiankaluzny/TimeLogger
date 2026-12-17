@@ -16,6 +16,8 @@ import org.obywatelgcc.timelogger.core.model.Calendar
 import org.obywatelgcc.timelogger.core.model.CalendarEvent
 import org.obywatelgcc.timelogger.core.model.CalendarRepository
 import org.obywatelgcc.timelogger.settings.model.SettingsProvider
+import org.obywatelgcc.timelogger.timer.notification.RunningTimerNotifier
+import org.obywatelgcc.timelogger.timer.notification.TimerStopBridge
 import org.obywatelgcc.timelogger.timer.presentation.settings.SettingsState
 import org.obywatelgcc.timelogger.timer.presentation.settings.SettingsState.SavingType
 import org.obywatelgcc.timelogger.timer.presentation.settings.SettingsStateManager
@@ -29,11 +31,20 @@ class TimerViewModel(
     savedStateHandle: SavedStateHandle,
     dataSoreManager: DataStoreManager,
     private val calendarRepository: CalendarRepository,
-    private val settingsProvider: SettingsProvider
+    private val settingsProvider: SettingsProvider,
+    runningTimerNotifier: RunningTimerNotifier,
+    timerStopBridge: TimerStopBridge,
 ) : ViewModel() {
 
     private val timerStateManager =
-        TimerStateManager(viewModelScope, savedStateHandle, dataSoreManager, TimerState())
+        TimerStateManager(
+            viewModelScope,
+            savedStateHandle,
+            dataSoreManager,
+            TimerState(),
+            runningTimerNotifier,
+            timerStopBridge,
+        )
     private val titleStateManager =
         TitleStateManager(viewModelScope, savedStateHandle, dataSoreManager, TitleState(), calendarRepository)
     private val settingsStateManager =
@@ -70,9 +81,15 @@ class TimerViewModel(
                 titleStateManager.selectSuggestedColor(action.suggestion.color)
             }
 
-            TimerAction.StartTimer -> timerStateManager.start()
+            TimerAction.StartTimer -> {
+                timerStateManager.start()
+                requestNotificationPermission()
+            }
             TimerAction.StopTimer -> timerStateManager.stop()
-            TimerAction.ResumeTimer -> timerStateManager.resume()
+            TimerAction.ResumeTimer -> {
+                timerStateManager.resume()
+                requestNotificationPermission()
+            }
             TimerAction.RestartTimer -> timerStateManager.reset()
             is TimerAction.UpdateStartDate -> timerStateManager.updateStartDate(action.date)
             is TimerAction.UpdateStartTime -> timerStateManager.updateStartTime(action.time)
@@ -83,6 +100,16 @@ class TimerViewModel(
             is TimerAction.UpdateSavingType -> settingsStateManager.updateSavingType(action.newSavingType)
             TimerAction.TrySave -> trySave()
         }
+
+    fun onNotificationPermissionGranted() {
+        timerStateManager.showRunningNotificationIfStarted()
+    }
+
+    private fun requestNotificationPermission() {
+        viewModelScope.launch {
+            _effectsChannel.send(TimerEffect.RequestNotificationPermission)
+        }
+    }
 
     private suspend fun initData() {
         if (initStarted) return

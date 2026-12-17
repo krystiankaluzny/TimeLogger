@@ -14,11 +14,15 @@ import org.obywatelgcc.timelogger.settings.SettingsViewModel
 import org.obywatelgcc.timelogger.settings.model.SettingsHolder
 import org.obywatelgcc.timelogger.settings.model.SettingsProvider
 import org.obywatelgcc.timelogger.statistics.StatisticsViewModel
+import org.obywatelgcc.timelogger.timer.notification.RunningTimerNotifier
+import org.obywatelgcc.timelogger.timer.notification.TimerStopBridge
 import org.obywatelgcc.timelogger.timer.presentation.TimerViewModel
 
 val appModule = module {
     singleOf(::DataStoreManager)
     singleOf(::SnackbarMessageBus)
+    singleOf(::RunningTimerNotifier)
+    singleOf(::TimerStopBridge)
     singleOf(::CalendarRepositoryImpl) { bind<CalendarRepository>() }
     singleOf(::SettingsHolder) { bind<SettingsProvider>() }
     viewModelOf(::SettingsViewModel)
@@ -30,6 +34,8 @@ val appModule = module {
 val testAppModule = module {
     singleOf(::DataStoreManager)
     singleOf(::SnackbarMessageBus)
+    singleOf(::RunningTimerNotifier)
+    singleOf(::TimerStopBridge)
     singleOf(::TestCalendarRepositoryImpl) { bind<CalendarRepository>() }
     singleOf(::SettingsHolder) { bind<SettingsProvider>() }
     viewModelOf(::SettingsViewModel)

@@ -6,11 +6,14 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import org.obywatelgcc.timelogger.core.data.DataStoreManager
 import org.obywatelgcc.timelogger.core.data.LocalDateTimeSerializer
 import org.obywatelgcc.timelogger.core.presentation.BaseStateManager
+import org.obywatelgcc.timelogger.timer.notification.RunningTimerNotifier
+import org.obywatelgcc.timelogger.timer.notification.TimerStopBridge
 import org.obywatelgcc.timelogger.timer.presentation.timer.TimerState.RunningState
 import org.obywatelgcc.timelogger.utils.logDebug
 import org.obywatelgcc.timelogger.utils.logInfo
@@ -23,15 +26,22 @@ class TimerStateManager(
     coroutineScope: CoroutineScope,
     savedStateHandle: SavedStateHandle,
     dataStoreManager: DataStoreManager,
-    initialState: TimerState
+    initialState: TimerState,
+    private val runningTimerNotifier: RunningTimerNotifier,
+    private val timerStopBridge: TimerStopBridge,
 ) : BaseStateManager<TimerState>(coroutineScope, savedStateHandle, dataStoreManager, initialState) {
 
     private val tickerDelayMs = 1000L
     private var tickerJob: Job? = null
 
-    private val timerEventPreferences = jsonDataStoreStateFlow("timerEventPreferences_v4", TimerEventPreferences())
+    private val timerEventPreferences =
+        jsonDataStoreStateFlow(TimerEventPreferences.KEY, TimerEventPreferences())
 
     suspend fun init() {
+        timerStopBridge.register(this)
+        coroutineScope.coroutineContext.job.invokeOnCompletion {
+            timerStopBridge.unregister(this@TimerStateManager)
+        }
         logInfo("init")
         val now = currentLocalDateTime()
         state.update { it.copy(startDateTime = now, endDateTime = now) }
@@ -73,6 +83,7 @@ class TimerStateManager(
     fun stop() {
         if (state.value.runningState == RunningState.STARTED) {
             cancelTicker()
+            runningTimerNotifier.cancel()
             val now = currentLocalDateTime()
             state.update {
                 it.copy(
@@ -98,6 +109,7 @@ class TimerStateManager(
 
     fun reset(startDateTime: LocalDateTime? = null) {
         cancelTicker()
+        runningTimerNotifier.cancel()
         val now = currentLocalDateTime()
         state.update {
             it.copy(
@@ -141,6 +153,13 @@ class TimerStateManager(
                 timerRunningState = RunningState.STARTED,
                 startDateTime = state.value.startDateTime
             )
+        }
+        showRunningNotificationIfStarted()
+    }
+
+    fun showRunningNotificationIfStarted() {
+        if (state.value.runningState == RunningState.STARTED) {
+            runningTimerNotifier.show(state.value.startDateTime)
         }
     }
 
@@ -199,6 +218,7 @@ data class TimerEventPreferences(
     var timerRunningState: RunningState = RunningState.READY_TO_START
 ) {
     companion object {
+        const val KEY = "timerEventPreferences_v4"
         private val MIN = LocalDateTime.of(2000, 1, 1, 12, 0)
     }
 }
