@@ -31,7 +31,7 @@ class StatisticsStateManager(
 
     companion object {
         const val OTHERS_LABEL = "Others"
-        val OTHERS_COLOR = CalendarEventColor("Others", "#FF0101010", "", "", "")
+        val OTHERS_COLOR = CalendarEventColor("Others", "#FF9E9E9E", "", "", "")
         const val SLEEP_LABEL = "Sleep"
         val SLEEP_COLOR = CalendarEventColor("Sleep", "#FFE06707", "", "", "")
         const val UNMEASURED_LABEL = "Unmeasured"
@@ -45,7 +45,7 @@ class StatisticsStateManager(
         sleepWindowSettings: SleepWindowSettings,
         otherSettings: OtherSettings
     ) {
-        val statisticItems = calendarEvents.groupingBy { it.title }
+        val titledItems = calendarEvents.groupingBy { it.title }
             .aggregate { key: String, acc: DataHolder?, event: CalendarEvent, first: Boolean ->
 
                 val dataHolder = if (first || acc == null) {
@@ -68,7 +68,8 @@ class StatisticsStateManager(
             .map {
                 StatisticItem(it.key, it.value.totalDuration, it.value.color)
             }
-            .toMutableList()
+
+        val statisticItems = collapseTitlesBeyondThreshold(titledItems).toMutableList()
 
         val sortedEvents = calendarEvents.sortedBy { it.timeRange.from }
 
@@ -195,6 +196,25 @@ class StatisticsStateManager(
 
         return unmeasured
     }
+}
+
+internal fun collapseTitlesBeyondThreshold(
+    items: List<StatisticItem>,
+    threshold: Int = StatisticsStateManager.OTHERS_THRESHOLD,
+): List<StatisticItem> {
+    val sorted = items.sortedByDescending { it.totalDuration }
+    if (sorted.size <= threshold) return sorted
+
+    val head = sorted.take(threshold - 1)
+    val othersDuration = sorted.drop(threshold - 1)
+        .fold(Duration.ZERO) { acc, item -> acc.plus(item.totalDuration) }
+    if (othersDuration.isZero || othersDuration.isNegative) return head
+
+    return (head + StatisticItem(
+        StatisticsStateManager.OTHERS_LABEL,
+        othersDuration,
+        StatisticsStateManager.OTHERS_COLOR,
+    )).sortedByDescending { it.totalDuration }
 }
 
 data class DataHolder(
