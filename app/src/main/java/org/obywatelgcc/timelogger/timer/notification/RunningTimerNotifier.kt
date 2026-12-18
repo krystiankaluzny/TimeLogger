@@ -21,14 +21,16 @@ class RunningTimerNotifier(
     private val notificationManager =
         context.getSystemService(NotificationManager::class.java)
 
-    fun show(start: LocalDateTime) {
+    fun show(start: LocalDateTime, title: String) {
         if (!canPost()) return
         ensureChannel()
 
+        val taskTitle = title.trim()
+        val contentTitle = taskTitle.ifEmpty { context.getString(R.string.app_name) }
         val startMillis = start.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_timer)
-            .setContentTitle(context.getString(R.string.app_name))
+            .setContentTitle(contentTitle)
             .setContentText(context.getString(R.string.timer_notification_running))
             .setWhen(startMillis)
             .setShowWhen(true)

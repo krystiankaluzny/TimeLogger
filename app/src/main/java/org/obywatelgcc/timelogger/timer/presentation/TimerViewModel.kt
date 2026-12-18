@@ -36,6 +36,8 @@ class TimerViewModel(
     timerStopBridge: TimerStopBridge,
 ) : ViewModel() {
 
+    private val titleStateManager =
+        TitleStateManager(viewModelScope, savedStateHandle, dataSoreManager, TitleState(), calendarRepository)
     private val timerStateManager =
         TimerStateManager(
             viewModelScope,
@@ -44,9 +46,8 @@ class TimerViewModel(
             TimerState(),
             runningTimerNotifier,
             timerStopBridge,
+            eventTitle = { titleStateManager.state.value.eventTitle },
         )
-    private val titleStateManager =
-        TitleStateManager(viewModelScope, savedStateHandle, dataSoreManager, TitleState(), calendarRepository)
     private val settingsStateManager =
         SettingsStateManager(viewModelScope, savedStateHandle, dataSoreManager, SettingsState())
 
@@ -74,11 +75,15 @@ class TimerViewModel(
     fun onAction(action: TimerAction) =
         when (action) {
             is TimerAction.SelectColor -> titleStateManager.selectColor(action.color)
-            is TimerAction.UpdateTitle -> titleStateManager.updateTitle(action.title)
+            is TimerAction.UpdateTitle -> {
+                titleStateManager.updateTitle(action.title)
+                timerStateManager.showRunningNotificationIfStarted()
+            }
 
             is TimerAction.SelectSuggestion -> {
                 titleStateManager.selectSuggestion(action.suggestion)
                 titleStateManager.selectSuggestedColor(action.suggestion.color)
+                timerStateManager.showRunningNotificationIfStarted()
             }
 
             TimerAction.StartTimer -> {

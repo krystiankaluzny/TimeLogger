@@ -29,6 +29,7 @@ class TimerStateManager(
     initialState: TimerState,
     private val runningTimerNotifier: RunningTimerNotifier,
     private val timerStopBridge: TimerStopBridge,
+    private val eventTitle: () -> String,
 ) : BaseStateManager<TimerState>(coroutineScope, savedStateHandle, dataStoreManager, initialState) {
 
     private val tickerDelayMs = 1000L
@@ -159,7 +160,7 @@ class TimerStateManager(
 
     fun showRunningNotificationIfStarted() {
         if (state.value.runningState == RunningState.STARTED) {
-            runningTimerNotifier.show(state.value.startDateTime)
+            runningTimerNotifier.show(state.value.startDateTime, eventTitle())
         }
     }
 
